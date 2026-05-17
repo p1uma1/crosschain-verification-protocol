@@ -1,6 +1,7 @@
 import { ethers } from "ethers";
 import dotenv from "dotenv";
 import { handleEthereumNftEvent } from "../orchestrator";
+import { handleEthereumNftTransferEvent } from "../orchestrator";
 
 dotenv.config();
 
@@ -18,7 +19,8 @@ export function startEthereumListener() {
     const contractAddress = process.env.NFT_CONTRACT as string;
 
     const abi = [
-        "event NFTMinted(address indexed to, uint256 indexed tokenId, bytes encryptedValue, bytes32 indexed valueHash)"
+        "event NFTMinted(address indexed to, uint256 indexed tokenId, bytes encryptedValue, bytes32 indexed valueHash)",
+        "event GemTransferredAndLocked(uint256 indexed tokenId, bytes rKey)"
     ];
 
     const contract = new ethers.Contract(contractAddress, abi, provider);
@@ -42,6 +44,24 @@ export function startEthereumListener() {
                 dataHash,
                 ethTxHash: event.log.transactionHash,
             }).catch((err) => console.error("Orchestrator error:", err));
+        }
+    );
+
+    contract.on(
+        "GemTransferredAndLocked",
+        async (tokenId, rKey, event) => {
+            console.log("Gem Transferred and Locked");
+            console.log("Token ID:", tokenId.toString());
+            console.log("rKey:", rKey);
+            console.log("Tx Hash:", event.log.transactionHash);
+
+            handleEthereumNftTransferEvent({
+                tokenId: tokenId.toString(),
+                rKey,
+                ethTxHash: event.log.transactionHash,
+            }).catch((err) =>
+                console.error("Transfer orchestrator error:", err)
+            );
         }
     );
 }

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Recrypt PRE Browser Test</title>
+</head>
+
+<body>
+    <h1>Recrypt Proxy Re-Encryption (PRE) Browser Test</h1>
+    <p>Check the console logs to see the end-to-end Proxy Re-Encryption flow and copy the test payload to Node!</p>
+
+    <script type="module">
+        import * as Bg from "https://esm.sh/@ironcorelabs/recrypt-wasm-binding@0.7.2/es2022/recrypt_wasm_binding_bg.mjs";
+
+        async function initRecrypt() {
+            console.log("Fetching Wasm binary...");
+            const response = await fetch("https://unpkg.com/@ironcorelabs/recrypt-wasm-binding@0.7.2/recrypt_wasm_binding_bg.wasm");
+            if (!response.ok) {
+                throw new Error("Failed to fetch recrypt Wasm binary");
+            }
+            const wasmBuffer = await response.arrayBuffer();
+
+            // Set up imports object matching what wasm-bindgen generated
+            const importObject = {
+                "./recrypt_wasm_binding_bg.js": {
+                    __wbg___wbindgen_is_undefined_9e4d92534c42d778: Bg.__wbg___wbindgen_is_undefined_9e4d92534c42d778,
+                    __wbg___wbindgen_string_get_72fb696202c56729: Bg.__wbg___wbindgen_string_get_72fb696202c56729,
+                    __wbg___wbindgen_throw_be289d5034ed271b: Bg.__wbg___wbindgen_throw_be289d5034ed271b,
+                    __wbg_getRandomValues_1c61fac11405ffdc: Bg.__wbg_getRandomValues_1c61fac11405ffdc,
+                    __wbg_new_72b49615380db768: Bg.__wbg_new_72b49615380db768,
+                    __wbg_parse_708461a1feddfb38: Bg.__wbg_parse_708461a1feddfb38,
+                    __wbg_stringify_8d1cc6ff383e8bae: Bg.__wbg_stringify_8d1cc6ff383e8bae,
+                    __wbindgen_init_externref_table: Bg.__wbindgen_init_externref_table
+                }
+            };
+
+            console.log("Instantiating WebAssembly...");
+            const { instance } = await WebAssembly.instantiate(wasmBuffer, importObject);
+
+            console.log("Initializing bindings...");
+            Bg.__wbg_set_wasm(instance.exports);
+            instance.exports.__wbindgen_start();
+
+            console.log("Recrypt initialized successfully!");
+            return Bg;
+        }
+
+        // Shims to match the official JS API shims
+        const publicKeyBytesToArray = (publicKey) => ({
+            x: Array.from(publicKey.x),
+            y: Array.from(publicKey.y),
+        });
+
+        const publicKeyArrayToBytes = (publicKey) => ({
+            x: new Uint8Array(publicKey.x),
+            y: new Uint8Array(publicKey.y),
+        });
+
+        const transformKeyBytesToArray = (transformKey) => ({
+            encryptedTempKey: Array.from(transformKey.encryptedTempKey),
+            ephemeralPublicKey: publicKeyBytesToArray(transformKey.ephemeralPublicKey),
+            hashedTempKey: Array.from(transformKey.hashedTempKey),
+            publicSigningKey: Array.from(transformKey.publicSigningKey),
+            signature: Array.from(transformKey.signature),
+            toPublicKey: publicKeyBytesToArray(transformKey.toPublicKey),
+        });
+
+        const transformKeyArrayToBytes = (transformKey) => ({
+            toPublicKey: publicKeyArrayToBytes(transformKey.toPublicKey),
+            ephemeralPublicKey: publicKeyArrayToBytes(transformKey.ephemeralPublicKey),
+            encryptedTempKey: new Uint8Array(transformKey.encryptedTempKey),
+            hashedTempKey: new Uint8Array(transformKey.hashedTempKey),
+            publicSigningKey: new Uint8Array(transformKey.publicSigningKey),
+            signature: new Uint8Array(transformKey.signature),
+        });
+
+        const transformBlocksBytesToArray = (transformBlocks) => {
+            return transformBlocks.map((block) => ({
+                publicKey: publicKeyBytesToArray(block.publicKey),
+                encryptedTempKey: Array.from(block.encryptedTempKey),
+                randomTransformPublicKey: publicKeyBytesToArray(block.randomTransformPublicKey),
+                randomTransformEncryptedTempKey: Array.from(block.randomTransformEncryptedTempKey),
+            }));
+        };
+
+        const transformBlocksArrayToBytes = (transformBlocks) => {
+            return transformBlocks.map((block) => ({
+                publicKey: publicKeyArrayToBytes(block.publicKey),
+                encryptedTempKey: new Uint8Array(block.encryptedTempKey),
+                randomTransformPublicKey: publicKeyArrayToBytes(block.randomTransformPublicKey),
+                randomTransformEncryptedTempKey: new Uint8Array(block.randomTransformEncryptedTempKey),
+            }));
+        };
+
+        const encryptedValueBytesToArray = (encryptedValue) => {
+            return {
+                ephemeralPublicKey: publicKeyBytesToArray(encryptedValue.ephemeralPublicKey),
+                encryptedMessage: Array.from(encryptedValue.encryptedMessage),
+                authHash: Array.from(encryptedValue.authHash),
+                publicSigningKey: Array.from(encryptedValue.publicSigningKey),
+                signature: Array.from(encryptedValue.signature),
+                transformBlocks: transformBlocksBytesToArray(encryptedValue.transformBlocks),
+            };
+        };
+
+        const encryptedValueArrayToBytes = (encryptedValue) => {
+            return {
+                ephemeralPublicKey: publicKeyArrayToBytes(encryptedValue.ephemeralPublicKey),
+                encryptedMessage: new Uint8Array(encryptedValue.encryptedMessage),
+                authHash: new Uint8Array(encryptedValue.authHash),
+                publicSigningKey: new Uint8Array(encryptedValue.publicSigningKey),
+                signature: new Uint8Array(encryptedValue.signature),
+                transformBlocks: transformBlocksArrayToBytes(encryptedValue.transformBlocks),
+            };
+        };
+
+        class Api256Shim {
+            constructor(rawApi) {
+                this.api = rawApi;
+            }
+            generateKeyPair() {
+                const { privateKey, publicKey } = this.api.generateKeyPair();
+                return {
+                    privateKey: new Uint8Array(privateKey),
+                    publicKey: publicKeyArrayToBytes(publicKey),
+                };
+            }
+            generateEd25519KeyPair() {
+                const { privateKey, publicKey } = this.api.generateEd25519KeyPair();
+                return {
+                    privateKey: new Uint8Array(privateKey),
+                    publicKey: new Uint8Array(publicKey),
+                };
+            }
+            generatePlaintext() {
+                return this.api.generatePlaintext();
+            }
+            encrypt(plaintext, toPublicKey, privateSigningKey) {
+                const encryptedValue = this.api.encrypt(
+                    plaintext,
+                    publicKeyBytesToArray(toPublicKey),
+                    privateSigningKey
+                );
+                return encryptedValueArrayToBytes(encryptedValue);
+            }
+            generateTransformKey(fromPrivateKey, toPublicKey, privateSigningKey) {
+                const transformKey = this.api.generateTransformKey(
+                    fromPrivateKey,
+                    publicKeyBytesToArray(toPublicKey),
+                    privateSigningKey
+                );
+                return transformKeyArrayToBytes(transformKey);
+            }
+            transform(encryptedValue, transformKey, privateSigningKey) {
+                const transformedEncryptedValue = this.api.transform(
+                    encryptedValueBytesToArray(encryptedValue),
+                    transformKeyBytesToArray(transformKey),
+                    privateSigningKey
+                );
+                return encryptedValueArrayToBytes(transformedEncryptedValue);
+            }
+        }
+
+        async function run() {
+            try {
+                const BgModule = await initRecrypt();
+                const rawApi = new BgModule.Api256();
+                const api = new Api256Shim(rawApi);
+
+                // ─── 1. Alice's & Bob's Key Setup ─────────────────────────────────────
+                console.log("Generating keypairs for Alice and Bob...");
+                const aliceKeys = api.generateKeyPair();
+                const aliceSigningKeys = api.generateEd25519KeyPair();
+
+                const bobKeys = api.generateKeyPair();
+                const bobSigningKeys = api.generateEd25519KeyPair();
+
+                // ─── 2. Encryption (Alice) ───────────────────────────────────────────
+                console.log("Alice generates plaintext and encrypts to herself...");
+                const plaintext = api.generatePlaintext();
+                const encryptedValue = api.encrypt(
+                    plaintext,
+                    aliceKeys.publicKey,
+                    aliceSigningKeys.privateKey
+                );
+
+                // ─── 3. Re-Encryption Key (rKey) Generation (Alice -> Bob) ───────────
+                console.log("Alice generates re-encryption key (rKey) for Bob...");
+                const rKey = api.generateTransformKey(
+                    aliceKeys.privateKey,
+                    bobKeys.publicKey,
+                    aliceSigningKeys.privateKey
+                );
+
+                // ─── 4. Proxy Transformation ────────────────────────────────────────
+                console.log("Proxy transforms original message using rKey...");
+                const transformedEncryptedValue = api.transform(
+                    encryptedValue,
+                    rKey,
+                    aliceSigningKeys.privateKey
+                );
+
+                console.log("Proxy Re-Encryption Flow completed in browser!");
+
+                // Helper to serialize Uint8Array objects
+                function serialize(obj) {
+                    if (obj instanceof Uint8Array) return Array.from(obj);
+                    if (Array.isArray(obj)) return obj.map(serialize);
+                    if (obj && typeof obj === "object") {
+                        return Object.fromEntries(
+                            Object.entries(obj).map(([k, v]) => [k, serialize(v)])
+                        );
+                    }
+                    return obj;
+                }
+
+                const payload = {
+                    plaintext,
+                    alicePrivateKey: aliceKeys.privateKey,
+                    bobPrivateKey: bobKeys.privateKey,
+                    originalEncryptedValue: encryptedValue,
+                    rKey,
+                    transformedEncryptedValue
+                };
+
+                console.log("COPY THIS PRE PAYLOAD TO NODE:");
+                console.log(JSON.stringify(serialize(payload)));
+
+            } catch (err) {
+                console.error("Error running Recrypt PRE test:", err);
+            }
+        }
+
+        run();
+    </script>
+</body>
+
+</html>

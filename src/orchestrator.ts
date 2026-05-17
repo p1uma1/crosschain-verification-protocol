@@ -1,6 +1,8 @@
 import { sendNftEventToAptos } from "./senders/aptos/sendToAptos";
 import { unlockEthereumGem } from "./senders/ethereum/unlockEthereum";
 import { Aptos, AptosConfig, Network } from "@aptos-labs/ts-sdk";
+import { reEncryptAptosDataForTransfer } from "./senders/aptos/reencryptAptosData";
+
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -66,4 +68,20 @@ export async function handleEthereumNftEvent(event: EthNftEvent) {
         aptosConfirmedTxHash,
         ethUnlockTxHash,
     };
+}
+
+
+export async function handleEthereumNftTransferEvent(data: {
+    tokenId: string;
+    rKey: string;
+    ethTxHash: string;
+}) {
+    console.log("Handling transfer re-encryption event...");
+    console.log(data);
+
+    await reEncryptAptosDataForTransfer({
+        tokenId: data.tokenId,
+        rKey: data.rKey,
+        ethTxHash: data.ethTxHash,
+    });
 }
