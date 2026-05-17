@@ -12,9 +12,21 @@ const aptos = new Aptos(config);
 // ✅ Correct event type matching your contract
 const EVENT_TYPE = `${process.env.APTOS_MODULE_ADDRESS}::eth_aptos_event_store::AptosRecordConfirmed`;
 
-
 let lastSeenVersion = 0n;
 let polling = false;
+
+// Map of tokenId → resolve callback waiting for that confirmation
+const pendingConfirmations = new Map<string, (aptosTxHash: string) => void>();
+
+/**
+ * Register a one-shot waiter for a specific tokenId.
+ * Resolves with the Aptos tx hash once AptosRecordConfirmed fires for that token.
+ */
+export function waitForAptosConfirmation(tokenId: string): Promise<string> {
+    return new Promise((resolve) => {
+        pendingConfirmations.set(tokenId, resolve);
+    });
+}
 
 export async function startAptosListener() {
     console.log("Starting Aptos listener...");
@@ -32,15 +44,8 @@ export async function startAptosListener() {
             const latestVersion = BigInt(ledger.ledger_version);
 
             const diff = latestVersion - lastSeenVersion;
-            console.log({
-                lastSeenVersion: lastSeenVersion.toString(),
-                latestVersion: latestVersion.toString(),
-                diff: diff.toString(),
-            });
 
             if (diff <= 0n) {
-                polling = false;
-                console.log("returning");
                 return;
             }
 
@@ -59,16 +64,29 @@ export async function startAptosListener() {
 
                         if (event.type === EVENT_TYPE) {
 
-                            console.log("\n=== EVENT DETECTED ===");
+                            console.log("\n=== APTOS EVENT DETECTED ===");
                             console.log("Version:", tx.version);
                             console.log("Hash:", tx.hash);
-                            console.log(event.data);
+                            console.log("Data:", event.data);
+
+                            // event.data contains the fields emitted by your Move contract
+                            // Adjust the field name to match your Move struct
+                            const tokenId: string = String(
+                                event.data?.eth_token_id ?? event.data?.token_id ?? ""
+                            );
+
+                            if (tokenId && pendingConfirmations.has(tokenId)) {
+                                const resolve = pendingConfirmations.get(tokenId)!;
+                                pendingConfirmations.delete(tokenId);
+                                console.log(`Resolving pending confirmation for tokenId: ${tokenId}`);
+                                resolve(tx.hash);
+                            }
                         }
                     }
                 }
             }
 
-            // ✅ move cursor only once
+            // ✅ move cursor only once per poll
             lastSeenVersion = latestVersion;
 
         } catch (err) {

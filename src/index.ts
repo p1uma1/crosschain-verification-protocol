@@ -3,9 +3,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 
 import { startEthereumListener } from "./listners/ethereumListener";
-import { sendNftEventToAptos } from "./senders/aptos/sendToAptos";
 import { startAptosListener } from "./listners/aptosListner";
-import { unlockEthereumGem } from "./senders/ethereum/unlockEthereum";
 
 dotenv.config();
 
@@ -18,27 +16,10 @@ app.get("/", (_req, res) => {
     res.send("Backend running");
 });
 
-startEthereumListener();
-// startAptosListener();
-
-const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
-async function run() {
-    await delay(10000);
-    sendNftEventToAptos({
-        tokenId: "2",
-        owner: "0x141",
-        encryptedData: "0x1417",
-        dataHash: "0x12",
-        ethTxHash: "0x1",
-    });
-}
-
-// run();
-unlockEthereumGem({
-    tokenId: "2"
-})
-
+// Start both listeners — Aptos must start first so the waiter map is ready
+startAptosListener().then(() => {
+    startEthereumListener();
+});
 
 const PORT = process.env.PORT || 4000;
 

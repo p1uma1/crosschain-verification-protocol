@@ -1,5 +1,6 @@
 import { ethers } from "ethers";
 import dotenv from "dotenv";
+import { handleEthereumNftEvent } from "../orchestrator";
 
 dotenv.config();
 
@@ -32,19 +33,15 @@ export function startEthereumListener() {
             console.log("Data Hash:", dataHash);
             console.log("Tx Hash:", event.log.transactionHash);
 
-            // Save these
-            const nftRecord = {
+            console.log("Forwarding to orchestrator...");
+
+            handleEthereumNftEvent({
                 tokenId: tokenId.toString(),
                 owner,
                 encryptedData,
                 dataHash,
-                txHash: event.log.transactionHash,
-            };
-
-            // Later:
-            // 1. Store in DB
-            // 2. Send encryptedData + dataHash to Aptos/Cardano
-            // 3. Verify decrypted/original data hash matches dataHash
+                ethTxHash: event.log.transactionHash,
+            }).catch((err) => console.error("Orchestrator error:", err));
         }
     );
 }
