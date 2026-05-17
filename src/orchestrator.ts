@@ -1,6 +1,11 @@
 import { sendNftEventToAptos } from "./senders/aptos/sendToAptos";
 import { unlockEthereumGem } from "./senders/ethereum/unlockEthereum";
-import { waitForAptosConfirmation } from "./listners/aptosListner";
+import { Aptos, AptosConfig, Network } from "@aptos-labs/ts-sdk";
+import dotenv from "dotenv";
+dotenv.config();
+
+const aptos = new Aptos(new AptosConfig({ network: Network.TESTNET }));
+const EVENT_TYPE = `${process.env.APTOS_MODULE_ADDRESS}::eth_aptos_event_store::AptosRecordConfirmed`;
 
 type EthNftEvent = {
     owner: string;
@@ -20,9 +25,6 @@ export async function handleEthereumNftEvent(event: EthNftEvent) {
     // ─── Step 2: Send event to Aptos ─────────────────────────────────────────
     console.log("Step 2: Sending event to Aptos...");
 
-    // Register the waiter BEFORE sending so we never miss a fast confirmation
-    const aptosConfirmedPromise = waitForAptosConfirmation(event.tokenId);
-
     const aptosTxHash = await sendNftEventToAptos({
         tokenId: event.tokenId,
         owner: event.owner,
@@ -33,11 +35,19 @@ export async function handleEthereumNftEvent(event: EthNftEvent) {
 
     console.log("Aptos tx submitted:", aptosTxHash);
 
-    // ─── Step 3: Wait for Aptos listener to detect AptosRecordConfirmed ──────
-    console.log("Step 3: Waiting for Aptos on-chain confirmation...");
+    // ─── Step 3: Verify AptosRecordConfirmed event in the submitted tx ────────
+    console.log("Step 3: Verifying Aptos on-chain confirmation...");
 
-    const aptosConfirmedTxHash = await aptosConfirmedPromise;
+    const aptosTx = await aptos.getTransactionByHash({ transactionHash: aptosTxHash });
 
+    const events = (aptosTx as any).events ?? [];
+    const confirmed = events.some((e: any) => e.type === EVENT_TYPE);
+
+    if (!confirmed) {
+        throw new Error(`AptosRecordConfirmed event not found in tx ${aptosTxHash}`);
+    }
+
+    const aptosConfirmedTxHash = aptosTxHash;
     console.log("Aptos confirmed:", aptosConfirmedTxHash);
 
     // ─── Step 4: Unlock the Ethereum NFT ─────────────────────────────────────
