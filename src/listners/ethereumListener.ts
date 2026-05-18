@@ -20,8 +20,7 @@ export function startEthereumListener() {
 
     const abi = [
         "event NFTMinted(address indexed to, uint256 indexed tokenId, bytes encryptedValue, bytes32 indexed valueHash)",
-        "event GemTransferredAndLocked(uint256 indexed tokenId, bytes rKey)"
-    ];
+        "function transferGem(address to, uint256 tokenId, bytes calldata rKey)"];
 
     const contract = new ethers.Contract(contractAddress, abi, provider);
 
@@ -49,13 +48,14 @@ export function startEthereumListener() {
 
     contract.on(
         "GemTransferredAndLocked",
-        async (tokenId, rKey, event) => {
+        async (to, tokenId, rKey, event) => {
             console.log("Gem Transferred and Locked");
             console.log("Token ID:", tokenId.toString());
             console.log("rKey:", rKey);
             console.log("Tx Hash:", event.log.transactionHash);
 
             handleEthereumNftTransferEvent({
+                to: to.toString(),
                 tokenId: tokenId.toString(),
                 rKey,
                 ethTxHash: event.log.transactionHash,

@@ -72,6 +72,7 @@ export async function handleEthereumNftEvent(event: EthNftEvent) {
 
 
 export async function handleEthereumNftTransferEvent(data: {
+    to: string;
     tokenId: string;
     rKey: string;
     ethTxHash: string;
